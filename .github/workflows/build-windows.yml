@@ -1,0 +1,53 @@
+name: Build Cine Box Windows (.exe)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Generate App Icon if missing
+        shell: pwsh
+        run: |
+          if (!(Test-Path "app-icon.png")) {
+            Add-Type -AssemblyName System.Drawing
+            $bmp = New-Object System.Drawing.Bitmap(512, 512)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.SmoothingMode = 'AntiAlias'
+            $g.Clear([System.Drawing.Color]::FromArgb(15, 23, 42))
+            $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(26, 115, 232))
+            $g.FillEllipse($brush, 56, 56, 400, 400)
+            $font = New-Object System.Drawing.Font("Segoe UI", 160, [System.Drawing.FontStyle]::Bold)
+            $white = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)
+            $sf = New-Object System.Drawing.StringFormat
+            $sf.Alignment = 'Center'
+            $sf.LineAlignment = 'Center'
+            $rect = New-Object System.Drawing.RectangleF(0, 0, 512, 512)
+            $g.DrawString("CB", $font, $white, $rect, $sf)
+            $bmp.Save("app-icon.png", [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+          }
+          npx --yes @tauri-apps/cli@2 icon app-icon.png
+
+      - name: Build Windows Installer (.exe)
+        run: npx --yes @tauri-apps/cli@2 build --bundles nsis
+
+      - name: Upload CineBox-Setup.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: CineBox-Windows-Setup
+          path: src-tauri/target/release/bundle/nsis/*.exe

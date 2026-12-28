@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cine Box</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: #0A0D14; color: #fff; overflow-x: hidden; user-select: none; }
+    ::-webkit-scrollbar { height: 7px; width: 7px; }
+    ::-webkit-scrollbar-track { background: #0A0D14; }
+    ::-webkit-scrollbar-thumb { background: #2A3548; border-radius: 6px; }
+
+    /* Auth Screen */
+    #authScreen { min-height: 100vh; display: none; align-items: center; justify-content: center; padding: 24px; }
+    .auth-card { width: 100%; max-width: 390px; background: #161C27; border: 1px solid #2A3345; border-radius: 14px; padding: 28px 24px; }
+    .auth-brand { text-align: center; font-size: 24px; font-weight: 800; margin-bottom: 8px; letter-spacing: 1px; }
+    .auth-sub { text-align: center; font-size: 13px; color: #9AA4B2; margin-bottom: 20px; }
+    .input { width: 100%; background: #1C2333; border: 1px solid #354259; color: #fff; padding: 12px 14px; border-radius: 8px; font-size: 14px; margin-bottom: 12px; outline: none; }
+    .input:focus { border-color: #3B82F6; }
+    .btn { border: none; border-radius: 10px; padding: 11px 16px; font-size: 14px; font-weight: 700; cursor: pointer; transition: 0.15s; }
+    .btn-blue { background: #1A73E8; color: #fff; }
+    .btn-blue:hover { background: #2563EB; }
+    .btn-dark { background: #1E2636; color: #CBD5E1; border: 1px solid #2E384D; }
+    .btn-dark:hover { background: #2A3447; color: #fff; }
+    .btn-red { background: #B91C1C; color: #fff; }
+    .btn-full { width: 100%; margin-bottom: 10px; }
+    #authMsg { color: #FF6B6B; font-size: 13px; text-align: center; margin-bottom: 12px; min-height: 18px; }
+
+    /* Main App */
+    #appScreen { display: none; min-height: 100vh; }
+    header { position: sticky; top: 0; z-index: 50; background: #0F131D; border-bottom: 1px solid #1C2333; padding: 10px 20px; display: flex; align-items: center; gap: 14px; }
+    .nav-pills { display: flex; gap: 6px; margin-left: 12px; flex-wrap: wrap; }
+    .nav-pill { background: transparent; color: #CBD5E1; border: none; padding: 7px 14px; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .nav-pill:hover { background: #1E2636; color: #fff; }
+    .nav-pill.active { background: #E6ECF5; color: #0F131D; }
+    .brand { font-size: 20px; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+    .brand-badge { width: 28px; height: 28px; border-radius: 7px; background: #1A73E8; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
+    .spacer { flex: 1; }
+    .search-box { background: #1C2333; border: 1px solid #354259; color: #fff; padding: 7px 12px; border-radius: 8px; width: 240px; font-size: 13.5px; outline: none; }
+    .search-box:focus { border-color: #3B82F6; }
+    .profile-btn { width: 36px; height: 36px; border-radius: 50%; background: #3B4E68; border: 2px solid #5C7290; color: #fff; font-weight: 700; cursor: pointer; }
+    .profile-btn.premium { border-color: #F5C518; color: #F5C518; }
+
+    main { padding: 18px 22px 40px; max-width: 1500px; margin: 0 auto; }
+
+    /* Hero Banner */
+    .hero { position: relative; border-radius: 14px; overflow: hidden; background: #131B2B; border: 1px solid #2B3A55; min-height: 220px; display: flex; align-items: center; padding: 20px 24px; margin-bottom: 24px; cursor: pointer; }
+    .hero-bg { position: absolute; right: 0; top: 0; width: 58%; height: 100%; object-fit: cover; opacity: 0.55; }
+    .hero-fade { position: absolute; inset: 0; background: linear-gradient(90deg, #131B2B 38%, rgba(19,27,43,0.85) 56%, rgba(19,27,43,0.2) 100%); }
+    .hero-content { position: relative; z-index: 2; display: flex; align-items: center; gap: 20px; max-width: 680px; }
+    .hero-poster { width: 120px; height: 174px; border-radius: 8px; object-fit: cover; background: #1E293B; flex-shrink: 0; }
+    .hero-badge { color: #F5C518; font-size: 11px; font-weight: 800; letter-spacing: 0.6px; }
+    .hero-title { font-size: 24px; font-weight: 800; margin: 4px 0; }
+    .hero-cat { color: #94A3B8; font-size: 13px; margin-bottom: 8px; }
+    .hero-desc { color: #CBD5E1; font-size: 13.5px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 14px; }
+    .hero-actions { display: flex; gap: 10px; }
+
+    /* Rows & Cards */
+    .row-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 10px; }
+    .row-title { font-size: 18px; font-weight: 700; }
+    .see-more { color: #CBD5E1; font-size: 13px; font-weight: 700; cursor: pointer; background: none; border: none; }
+    .see-more:hover { color: #fff; }
+    .strip { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+    .card { width: 148px; flex-shrink: 0; background: #161D29; border: 1px solid transparent; border-radius: 10px; padding: 7px; cursor: pointer; transition: 0.15s; }
+    .grid .card { width: auto; }
+    .card:hover { border-color: #fff; transform: translateY(-2px); background: #1F293B; }
+    .card img { width: 100%; height: 196px; border-radius: 7px; object-fit: cover; background: #1F2838; display: block; }
+    .card.live img { object-fit: contain; padding: 14px; }
+    .card-title { font-size: 13.5px; font-weight: 700; margin-top: 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .card-meta { font-size: 11px; color: #9AA4B2; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card.live .card-meta { color: #4ADE80; }
+
+    /* Category Chips */
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; }
+    .chip { background: #1E2636; color: #fff; border: none; padding: 6px 14px; border-radius: 16px; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+    .chip.active { background: #fff; color: #0F131D; font-weight: 700; }
+
+    /* Modal */
+    .modal-bg { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.78); display: none; align-items: center; justify-content: center; padding: 20px; }
+    .modal { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: #161D29; border: 1px solid #2E384D; border-radius: 14px; padding: 20px; }
+    .modal-top { display: flex; gap: 16px; margin-bottom: 14px; }
+    .modal-poster { width: 100px; height: 145px; border-radius: 8px; object-fit: cover; background: #1F2838; flex-shrink: 0; }
+    .desc-box { background: #101520; border-radius: 8px; padding: 12px; font-size: 13.5px; color: #D6DEE9; line-height: 1.55; max-height: 140px; overflow-y: auto; margin-bottom: 14px; }
+    .ep-list { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; margin-bottom: 14px; }
+    .ep-btn { text-align: left; background: #1E2636; color: #fff; border: 1px solid #2E384D; padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 13.5px; }
+    .ep-btn:hover { background: #2D3B55; border-color: #fff; }
+
+    /* Video Player Overlay */
+    #playerOverlay { position: fixed; inset: 0; z-index: 200; background: #000; display: none; flex-direction: column; }
+    .player-bar { background: rgba(15,19,29,0.92); padding: 10px 16px; display: flex; align-items: center; gap: 12px; }
+    .player-title { font-size: 15px; font-weight: 700; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #videoEl { flex: 1; width: 100%; background: #000; outline: none; }
+
+    .status { text-align: center; color: #9AA4B2; padding: 40px 16px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+  <!-- AUTH SCREEN -->
+  <div id="authScreen">
+    <div class="auth-card">
+      <div class="auth-brand">CINE BOX</div>
+      <div class="auth-sub">Email ဖြင့် Login ဝင်ပါ သို့မဟုတ် အကောင့်အသစ် ဖွင့်ပါ</div>
+      <input id="emailInput" class="input" type="email" placeholder="Email လိပ်စာ (user@gmail.com)" />
+      <input id="passInput" class="input" type="password" placeholder="Password (အနည်းဆုံး ၄ လုံး)" />
+      <div id="authMsg"></div>
+      <button class="btn btn-blue btn-full" onclick="doAuth('login')">Login ဝင်မည်</button>
+      <button class="btn btn-dark btn-full" onclick="doAuth('register')">အကောင့်အသစ် ဖွင့်မည် (Sign Up)</button>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="appScreen">
+    <header>
+      <div class="brand" onclick="setSection('home')"><span class="brand-badge">CB</span> cine box</div>
+      <div class="nav-pills">
+        <button class="nav-pill active" id="nav-home" onclick="setSection('home')">Home</button>
+        <button class="nav-pill" id="nav-movies" onclick="setSection('movies')">Movies</button>
+        <button class="nav-pill" id="nav-series" onclick="setSection('series')">Series</button>
+        <button class="nav-pill" id="nav-live" onclick="setSection('live')">Live TV (Free)</button>
+        <button class="nav-pill" id="nav-recent" onclick="setSection('recent')">Recent</button>
+      </div>
+      <div class="spacer"></div>
+      <input id="searchInput" class="search-box" placeholder="ဇာတ်ကား / TV ရှာရန်..." oninput="render()" />
+      <button id="profileBtn" class="profile-btn" onclick="openProfileModal()">👤</button>
+    </header>
+    <main id="mainContent"><div class="status">ဇာတ်ကားစာရင်း ရယူနေပါသည်...</div></main>
+  </div>
+
+  <!-- MODAL -->
+  <div id="modalBg" class="modal-bg" onclick="if(event.target===this) closeModal()">
+    <div id="modalBody" class="modal"></div>
+  </div>
+
+  <!-- VIDEO PLAYER -->
+  <div id="playerOverlay">
+    <div class="player-bar">
+      <button class="btn btn-dark" onclick="closePlayer()">← ပြန်ထွက်မည်</button>
+      <div id="playerTitle" class="player-title"></div>
+      <select id="serverSelect" class="input" style="width:auto;margin:0;padding:6px 10px;display:none;" onchange="switchServer()"></select>
+    </div>
+    <video id="videoEl" controls autoplay playsinline></video>
+  </div>
+
+<script>
+const CSV_URL = "https://docs.google.com/spreadsheets/d/1H42JpKqm4I79wfHBA7QLGhoOarS8MVmk1-7mdFJO3J0/export?format=csv&gid=0";
+const AUTH_API = "https://script.google.com/macros/s/AKfycbwkqopX4DArZyqRHOZUnkTQpL_1jRox6FWJbWywWPF-scNfkjI3xdP22TTaLpmPI9TX6A/exec";
+const DRIVE_KEY = "AIzaSyDtN-QWXmnvmTOqM00m1e0Ywkwxib8eVR4";
+const LIVE_M3U = [
+  { cat: "Myanmar TV", url: "https://iptv-org.github.io/iptv/countries/mm.m3u", max: 0 },
+  { cat: "Movies Live", url: "https://iptv-org.github.io/iptv/categories/movies.m3u", max: 40 },
+  { cat: "Sports", url: "https://iptv-org.github.io/iptv/categories/sports.m3u", max: 50 },
+  { cat: "Documentary", url: "https://iptv-org.github.io/iptv/categories/documentary.m3u", max: 40 }
+];
+
+let state = {
+  email: localStorage.getItem("cb_email") || "",
+  isPremium: localStorage.getItem("cb_premium") === "1",
+  expireDate: localStorage.getItem("cb_expire") || "",
+  deviceId: localStorage.getItem("cb_dev") || ("pc_" + Math.random().toString(36).slice(2, 12)),
+  section: "home",
+  category: "All",
+  movies: [], series: [], live: [],
+  recent: JSON.parse(localStorage.getItem("cb_recent") || "[]")
+};
+localStorage.setItem("cb_dev", state.deviceId);
+
+let hlsInstance = null;
+let activeLinks = [];
+let currentPlayUrl = "";
+let resumeTimer = null;
+
+function esc(s) { return String(s || "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+function convertDriveLink(url) {
+  if (!url) return "";
+  const u = url.trim();
+  if (!u.toLowerCase().includes("drive.google.com")) return u;
+  const m = u.match(/\/file\/d\/([a-zA-Z0-9_-]+)/i) || u.match(/[?&]id=([a-zA-Z0-9_-]+)/i);
+  return m ? `https://www.googleapis.com/drive/v3/files/${m[1]}?alt=media&key=${DRIVE_KEY}` : u;
+}
+
+function parseVideoLinks(raw) {
+  if (!raw) return [];
+  return raw.split(/[|\r\n]+/).map(s => s.trim()).filter(Boolean).map((s, i) => {
+    let label = "Server " + (i + 1), url = s;
+    const sep = s.indexOf("::"), hp = s.toLowerCase().indexOf("http");
+    if (sep > 0 && hp > sep) { label = s.slice(0, sep).trim(); url = s.slice(sep + 2).trim(); }
+    return { label, url: convertDriveLink(url) };
+  });
+}
+
+async function doAuth(action) {
+  const email = document.getElementById("emailInput").value.trim().toLowerCase();
+  const pass = document.getElementById("passInput").value.trim();
+  const msgEl = document.getElementById("authMsg");
+  if (!email.includes("@")) return msgEl.textContent = "Email လိပ်စာ မှန်ကန်စွာ ထည့်ပါ";
+  if (pass.length < 4) return msgEl.textContent = "Password အနည်းဆုံး ၄ လုံး ထည့်ပါ";
+  msgEl.textContent = "ချိတ်ဆက်နေပါသည်...";
+  try {
+    const res = await fetch(`${AUTH_API}?action=${action}&email=${encodeURIComponent(email)}&password=${encodeURIComponent(pass)}&device_id=${encodeURIComponent(state.deviceId)}`);
+    const data = await res.json();
+    if (data.ok) {
+      state.email = email; state.isPremium = !!data.is_premium; state.expireDate = data.expire_date || "";
+      localStorage.setItem("cb_email", state.email);
+      localStorage.setItem("cb_premium", state.isPremium ? "1" : "0");
+      localStorage.setItem("cb_expire", state.expireDate);
+      startApp();
+    } else {
+      msgEl.textContent = data.message || "မအောင်မြင်ပါ";
+    }
+  } catch (e) { msgEl.textContent = "ချိတ်ဆက်မရပါ: " + e.message; }
+}
+
+async function checkSession() {
+  try {
+    const res = await fetch(`${AUTH_API}?action=check&email=${encodeURIComponent(state.email)}&device_id=${encodeURIComponent(state.deviceId)}`);
+    const data = await res.json();
+    if (data.ok) {
+      state.isPremium = !!data.is_premium; state.expireDate = data.expire_date || "";
+      localStorage.setItem("cb_premium", state.isPremium ? "1" : "0");
+      localStorage.setItem("cb_expire", state.expireDate);
+      updateProfileBtn();
+    } else {
+      logout(true);
+    }
+  } catch {}
+}
+
+async function logout(silent) {
+  if (!silent && state.email) {
+    fetch(`${AUTH_API}?action=logout&email=${encodeURIComponent(state.email)}&device_id=${encodeURIComponent(state.deviceId)}`).catch(()=>{});
+  }
+  localStorage.removeItem("cb_email"); localStorage.removeItem("cb_premium"); localStorage.removeItem("cb_expire");
+  state.email = ""; state.isPremium = false; state.expireDate = "";
+  closeModal();
+  document.getElementById("appScreen").style.display = "none";
+  document.getElementById("authScreen").style.display = "flex";
+}
+
+function updateProfileBtn() {
+  const b = document.getElementById("profileBtn");
+  b.className = "profile-btn" + (state.isPremium ? " premium" : "");
+}
+
+function parseCsv(text) {
+  const rows = []; let row = [], cell = "", inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQ) {
+      if (c === '"' && text[i+1] === '"') { cell += '"'; i++; }
+      else if (c === '"') inQ = false;
+      else cell += c;
+    } else {
+      if (c === '"') inQ = true;
+      else if (c === ',') { row.push(cell.trim()); cell = ""; }
+      else if (c === '\r') {}
+      else if (c === '\n') { row.push(cell.trim()); rows.push(row); row = []; cell = ""; }
+      else cell += c;
+    }
+  }
+  if (cell || row.length) { row.push(cell.trim()); rows.push(row); }
+  return rows;
+}
+
+async function loadCatalog() {
+  try {
+    const res = await fetch(CSV_URL);
+    const csv = await res.text();
+    const rows = parseCsv(csv);
+    const movies = [], seriesMap = new Map(), live = [];
+    for (let i = 1; i < rows.length; i++) {
+      const [title="", category="", poster="", videoUrl="", description="", series="", episode=""] = rows[i];
+      if (!title && !videoUrl) continue;
+      if (series.toUpperCase() === "APP_UPDATE" || series.toUpperCase() === "M3U") continue;
+      const isLive = series.toUpperCase() === "LIVE" || videoUrl.toLowerCase().includes(".m3u8");
+      if (isLive) {
+        live.push({ key: "LIVE::" + title.toLowerCase(), title, category: category || "Myanmar TV", poster, description, isLive: true, episodes: [{ title, videoUrl, description, episode }] });
+      } else if (series) {
+        const key = "SERIES::" + series.toLowerCase();
+        if (!seriesMap.has(key)) seriesMap.set(key, { key, title: series, category, poster, description, isSeries: true, episodes: [] });
+        const g = seriesMap.get(key);
+        if (!g.poster && poster) g.poster = poster;
+        if (!g.description && description) g.description = description;
+        g.episodes.push({ title, videoUrl, description, episode });
+      } else {
+        movies.push({ key: "MOVIE::" + title.toLowerCase(), title, category, poster, description, isSeries: false, episodes: [{ title, videoUrl, description, episode }] });
+      }
+    }
+    state.movies = movies.reverse();
+    state.series = Array.from(seriesMap.values()).reverse();
+    state.live = live;
+    render();
+    loadLiveM3u(live);
+  } catch (e) {
+    document.getElementById("mainContent").innerHTML = `<div class="status">ချိတ်ဆက်မရပါ: ${esc(e.message)}</div>`;
+  }
+}
+
+async function loadLiveM3u(sheetLive) {
+  const all = [...sheetLive];
+  for (const src of LIVE_M3U) {
+    try {
+      const txt = await (await fetch(src.url)).text();
+      const lines = txt.split(/\r?\n/);
+      let pTitle = "", pLogo = "", count = 0;
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (line.startsWith("#EXTINF")) {
+          const comma = line.lastIndexOf(",");
+          pTitle = comma >= 0 ? line.slice(comma + 1).trim() : "";
+          const lm = line.match(/tvg-logo="([^"]+)"/i);
+          pLogo = lm ? lm[1] : "";
+        } else if (line.startsWith("http")) {
+          const lt = pTitle.toLowerCase();
+          if (!lt.includes("bein") && !lt.includes("canal+") && !lt.includes("canal +") && !lt.includes("geo-blocked") && !lt.includes("not 24/7")) {
+            all.push({ key: "LIVE::" + lt + count, title: pTitle || "Channel", category: src.cat, poster: pLogo, description: src.cat, isLive: true, episodes: [{ title: pTitle, videoUrl: line }] });
+            count++;
+            if (src.max > 0 && count >= src.max) break;
+          }
+          pTitle = ""; pLogo = "";
+        }
+      }
+    } catch {}
+  }
+  state.live = all;
+  if (state.section === "home" || state.section === "live") render();
+}
+
+function setSection(sec, cat = "All") {
+  state.section = sec; state.category = cat;
+  document.querySelectorAll(".nav-pill").forEach(b => b.classList.remove("active"));
+  const el = document.getElementById("nav-" + sec);
+  if (el) el.classList.add("active");
+  render();
+}
+
+function getRecentGroups() {
+  const map = new Map();
+  [...state.movies, ...state.series].forEach(g => map.set(g.key, g));
+  return state.recent.map(k => map.get(k)).filter(Boolean);
+}
+
+function saveRecent(g) {
+  if (!g || g.isLive) return;
+  state.recent = [g.key, ...state.recent.filter(k => k !== g.key)].slice(0, 30);
+  localStorage.setItem("cb_recent", JSON.stringify(state.recent));
+}
+
+function cardHtml(g) {
+  const meta = g.isLive ? `● LIVE FREE • ${g.category}` : (g.isSeries ? `${g.episodes.length} Episodes • ${g.category}` : g.category);
+  return `<div class="card ${g.isLive ? 'live' : ''}" onclick="openGroup('${esc(g.key)}')">
+    <img src="${esc(g.poster)}" onerror="this.style.opacity=0.2" loading="lazy" />
+    <div class="card-title">${esc(g.title)}</div>
+    <div class="card-meta">${esc(meta)}</div>
+  </div>`;
+}
+
+function render() {
+  const main = document.getElementById("mainContent");
+  const q = document.getElementById("searchInput").value.trim().toLowerCase();
+
+  if (q) {
+    const all = [...state.movies, ...state.series, ...state.live].filter(g =>
+      g.title.toLowerCase().includes(q) || (g.category||"").toLowerCase().includes(q) || (g.description||"").toLowerCase().includes(q));
+    main.innerHTML = `<div class="row-head"><div class="row-title">Search: "${esc(q)}"</div></div>` +
+      (all.length ? `<div class="grid">${all.map(cardHtml).join("")}</div>` : `<div class="status">ရှာဖွေထားသော ရလဒ် မတွေ့ပါ</div>`);
+    return;
+  }
+
+  if (state.section === "home") {
+    let html = "";
+    const feat = state.movies[0] || state.series[0];
+    if (feat) {
+      html += `<div class="hero" onclick="openGroup('${esc(feat.key)}')">
+        ${feat.poster ? `<img class="hero-bg" src="${esc(feat.poster)}" />` : ""}
+        <div class="hero-fade"></div>
+        <div class="hero-content">
+          <img class="hero-poster" src="${esc(feat.poster)}" />
+          <div>
+            <div class="hero-badge">★ NEW RELEASE</div>
+            <div class="hero-title">${esc(feat.title)}</div>
+            <div class="hero-cat">${esc(feat.category)}</div>
+            <div class="hero-desc">${esc(feat.description || "")}</div>
+            <div class="hero-actions">
+              <button class="btn btn-blue" onclick="event.stopPropagation(); quickPlay('${esc(feat.key)}')">▶ ကြည့်မည်</button>
+              <button class="btn btn-dark" onclick="event.stopPropagation(); openGroup('${esc(feat.key)}')">အသေးစိတ်</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
+    if (state.movies.length) html += rowHtml("Top Movies", state.movies.slice(0, 15), "setSection('movies')");
+    if (state.series.length) html += rowHtml("Popular Series", state.series.slice(0, 15), "setSection('series')");
+    const rec = getRecentGroups();
+    if (rec.length) html += rowHtml("Recent (ဆက်ကြည့်ရန်)", rec.slice(0, 15), "setSection('recent')");
+
+    const catMap = new Map();
+    [...state.movies, ...state.series].forEach(g => {
+      if (!g.category) return;
+      if (!catMap.has(g.category)) catMap.set(g.category, []);
+      catMap.get(g.category).push(g);
+    });
+    let shown = 0;
+    for (const [cat, items] of catMap.entries()) {
+      if (shown++ >= 8) break;
+      const targetSec = items[0].isSeries ? "series" : "movies";
+      html += rowHtml(cat, items.slice(0, 15), `setSection('${targetSec}','${esc(cat)}')`);
+    }
+    if (state.live.length) html += rowHtml("Live TV (Free)", state.live.slice(0, 15), "setSection('live')");
+    main.innerHTML = html || `<div class="status">ဇာတ်ကားစာရင်း မတွေ့ပါ</div>`;
+    return;
+  }
+
+  let src = state.section === "movies" ? state.movies : state.section === "series" ? state.series : state.section === "live" ? state.live : getRecentGroups();
+  const cats = ["All", ...new Set(src.map(g => g.category).filter(Boolean))];
+  if (!cats.includes(state.category)) state.category = "All";
+  const filtered = state.category === "All" ? src : src.filter(g => g.category === state.category);
+
+  let chipsHtml = state.section !== "recent" ? `<div class="chips">${cats.map(c =>
+    `<button class="chip ${c === state.category ? 'active' : ''}" onclick="setSection('${state.section}','${esc(c)}')">${esc(c)}</button>`
+  ).join("")}</div>` : "";
+
+  main.innerHTML = `<div class="row-head"><div class="row-title">${state.section.toUpperCase()}</div></div>${chipsHtml}` +
+    (filtered.length ? `<div class="grid">${filtered.map(cardHtml).join("")}</div>` : `<div class="status">စာရင်း မတွေ့ပါ</div>`);
+}
+
+function rowHtml(title, items, onMore) {
+  return `<div class="row-head"><div class="row-title">${esc(title)}</div><button class="see-more" onclick="${onMore}">See more ›</button></div>
+    <div class="strip">${items.map(cardHtml).join("")}</div>`;
+}
+
+function findGroup(key) { return [...state.movies, ...state.series, ...state.live].find(g => g.key === key); }
+
+function quickPlay(key) {
+  const g = findGroup(key);
+  if (!g) return;
+  if (!g.isLive && !state.isPremium) return openGroup(key);
+  if (g.isSeries || g.episodes.length > 1) return openGroup(key);
+  playItem(g, g.episodes[0].videoUrl, g.title);
+}
+
+function openGroup(key) {
+  const g = findGroup(key);
+  if (!g) return;
+  if (g.isLive) return playItem(g, g.episodes[0].videoUrl, g.title);
+
+  const mb = document.getElementById("modalBody");
+  if (!state.isPremium) {
+    mb.innerHTML = `<h3>${esc(g.title)}</h3><div class="desc-box" style="margin-top:10px">${esc(g.description || "")}<br><br>★ ဇာတ်ကားနှင့် Series များကို Premium Account ဖြစ်မှသာ ကြည့်ရှုနိုင်ပါမည်။</div>
+      <button class="btn btn-dark btn-full" onclick="closeModal()">ပိတ်မည်</button>`;
+  } else if (g.isSeries || g.episodes.length > 1) {
+    mb.innerHTML = `<div class="modal-top"><img class="modal-poster" src="${esc(g.poster)}"/><div><h2>${esc(g.title)}</h2><div style="color:#94A3B8;font-size:13px;margin-top:4px">${g.episodes.length} Episodes • ${esc(g.category)}</div></div></div>
+      ${g.description ? `<div class="desc-box">${esc(g.description)}</div>` : ""}
+      <div class="ep-list">${g.episodes.map((ep, i) => `<button class="ep-btn" onclick="playEpisode('${esc(g.key)}',${i})">▶ ${esc(ep.episode || ('Ep '+(i+1)))} — ${esc(ep.title)}</button>`).join("")}</div>
+      <button class="btn btn-dark btn-full" onclick="closeModal()">ပိတ်မည်</button>`;
+  } else {
+    mb.innerHTML = `<div class="modal-top"><img class="modal-poster" src="${esc(g.poster)}"/><div><h2>${esc(g.title)}</h2><div style="color:#94A3B8;font-size:13px;margin-top:4px">Movie • ${esc(g.category)}</div></div></div>
+      ${g.description ? `<div class="desc-box">${esc(g.description)}</div>` : ""}
+      <button class="btn btn-blue btn-full" onclick="playEpisode('${esc(g.key)}',0)">▶ ကြည့်မည်</button>
+      <button class="btn btn-dark btn-full" onclick="closeModal()">ပိတ်မည်</button>`;
+  }
+  document.getElementById("modalBg").style.display = "flex";
+}
+
+function playEpisode(key, idx) {
+  const g = findGroup(key);
+  if (!g || !g.episodes[idx]) return;
+  closeModal();
+  const ep = g.episodes[idx];
+  playItem(g, ep.videoUrl, g.isSeries ? `${ep.title} (${ep.episode || ('Ep '+(idx+1))})` : ep.title);
+}
+
+function playItem(group, rawUrl, title) {
+  activeLinks = parseVideoLinks(rawUrl);
+  if (!activeLinks.length) return alert("ဗီဒီယိုလင့်ခ် မရှိပါ");
+  saveRecent(group);
+  document.getElementById("playerTitle").textContent = title;
+  const sel = document.getElementById("serverSelect");
+  if (activeLinks.length > 1) {
+    sel.style.display = "block";
+    sel.innerHTML = activeLinks.map((l, i) => `<option value="${i}">${esc(l.label)}</option>`).join("");
+  } else sel.style.display = "none";
+  document.getElementById("playerOverlay").style.display = "flex";
+  loadVideoUrl(activeLinks[0].url, group.isLive);
+}
+
+function switchServer() {
+  const idx = parseInt(document.getElementById("serverSelect").value, 10) || 0;
+  if (activeLinks[idx]) loadVideoUrl(activeLinks[idx].url, false);
+}
+
+function loadVideoUrl(url, isLive) {
+  const video = document.getElementById("videoEl");
+  if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+  clearInterval(resumeTimer);
+  currentPlayUrl = url;
+
+  const startPlayback = () => {
+    const saved = !isLive ? parseFloat(localStorage.getItem("cb_pos_" + url) || "0") : 0;
+    if (saved > 10 && confirm(`ကြည့်လက်စနေရာ (${Math.floor(saved/60)}:${String(Math.floor(saved%60)).padStart(2,'0')}) မှ ဆက်ကြည့်မည်လား?`)) {
+      video.currentTime = saved;
+    }
+    video.play().catch(()=>{});
+    if (!isLive) {
+      resumeTimer = setInterval(() => {
+        if (video.duration > 60 && video.currentTime > 10) {
+          if (video.duration - video.currentTime < 30) localStorage.removeItem("cb_pos_" + url);
+          else localStorage.setItem("cb_pos_" + url, String(video.currentTime));
+        }
+      }, 5000);
+    }
+  };
+
+  if (url.toLowerCase().includes(".m3u8") && window.Hls && Hls.isSupported()) {
+    hlsInstance = new Hls();
+    hlsInstance.loadSource(url);
+    hlsInstance.attachMedia(video);
+    hlsInstance.on(Hls.Events.MANIFEST_PARSED, startPlayback);
+  } else {
+    video.src = url;
+    video.onloadedmetadata = startPlayback;
+  }
+}
+
+function closePlayer() {
+  const video = document.getElementById("videoEl");
+  video.pause(); video.removeAttribute("src"); video.load();
+  if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+  clearInterval(resumeTimer);
+  document.getElementById("playerOverlay").style.display = "none";
+}
+
+function openProfileModal() {
+  document.getElementById("modalBody").innerHTML = `
+    <h3 style="margin-bottom:4px">Account Profile</h3>
+    <div style="color:#9AA4B2;font-size:13px;margin-bottom:14px">${esc(state.email)}</div>
+    <div class="desc-box" style="border:1px solid ${state.isPremium ? '#F5C518' : '#3B475E'}">
+      <strong style="color:${state.isPremium ? '#F5C518' : '#fff'}">${state.isPremium ? '★ PREMIUM ACCOUNT' : 'FREE ACCOUNT'}</strong><br>
+      <span style="font-size:12px;color:#9AA4B2">${state.expireDate ? ('သက်တမ်းကုန်ရက်: ' + esc(state.expireDate)) : 'Cine Box Desktop'}</span>
+    </div>
+    <button class="btn btn-blue btn-full" onclick="closeModal(); checkSession(); loadCatalog();">↻ Refresh လုပ်မည်</button>
+    <button class="btn btn-red btn-full" onclick="logout(false)">Logout ထွက်မည်</button>
+    <button class="btn btn-dark btn-full" onclick="closeModal()">ပိတ်မည်</button>`;
+  document.getElementById("modalBg").style.display = "flex";
+}
+
+function closeModal() { document.getElementById("modalBg").style.display = "none"; }
+
+function startApp() {
+  document.getElementById("authScreen").style.display = "none";
+  document.getElementById("appScreen").style.display = "block";
+  updateProfileBtn();
+  checkSession();
+  loadCatalog();
+}
+
+if (state.email) startApp();
+else document.getElementById("authScreen").style.display = "flex";
+</script>
+</body>
+</html>
